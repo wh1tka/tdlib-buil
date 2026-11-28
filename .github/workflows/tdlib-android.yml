@@ -1,0 +1,33 @@
+# Builds TDLib for Android in the cloud with TDLib's own Dockerfile (no local toolchain needed).
+# NOT RUN by the author: verify the first run. Output artifact -> scripts/install_tdlib.py
+name: Build TDLib for Android
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "TDLib commit hash to build (empty = latest master). Record the one you use."
+        required: false
+        default: ""
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Get TDLib's Android example (contains the Dockerfile)
+        run: git clone --depth 1 https://github.com/tdlib/td.git td
+      - name: Build libtdjni.so and the Java API
+        working-directory: td/example/android
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          ARGS=()
+          if [ -n "$COMMIT" ]; then
+            [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "invalid commit hash"; exit 1; }
+            ARGS=(--build-arg "COMMIT_HASH=$COMMIT")
+          fi
+          docker build "${ARGS[@]}" --output tdlib .
+          ls -la tdlib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdlib-android
+          path: td/example/android/tdlib/
